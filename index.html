@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Simulador · Atendimento Odontológico no WhatsApp</title>
+<style>
+  :root{
+    --wa-green:#008069; --wa-teal:#00a884; --wa-bg:#efeae2; --wa-out:#d9fdd3; --wa-in:#ffffff;
+    --wa-text:#111b21; --wa-muted:#667781; --wa-blue:#53bdeb; --wa-btn:#027eb5; --panel:#0f1720;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#1d2a33;color:var(--wa-text)}
+  .app{display:flex;gap:24px;justify-content:center;align-items:flex-start;padding:24px;min-height:100%}
+
+  /* ---------- Painel lateral ---------- */
+  .panel{width:380px;max-width:100%;background:var(--panel);color:#e6edf3;border-radius:16px;padding:20px;font-size:14px;max-height:calc(100vh - 48px);overflow:auto}
+  .panel h1{font-size:18px;margin:0 0 4px}
+  .panel .sub{color:#8b98a5;margin:0 0 16px;line-height:1.4}
+  .panel h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#8b98a5;margin:18px 0 8px}
+  .field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+  .field label{font-size:12px;color:#8b98a5}
+  .field input{background:#17212b;border:1px solid #2b3a47;color:#e6edf3;border-radius:8px;padding:8px 10px;font-size:14px}
+  .radios{display:flex;flex-direction:column;gap:6px}
+  .radios label,.toggle{display:flex;align-items:center;gap:8px;cursor:pointer}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .actions button{flex:1;min-width:140px;border:0;border-radius:8px;padding:10px;font-weight:600;cursor:pointer;font-size:13px}
+  .btn-primary{background:var(--wa-teal);color:#fff}
+  .btn-ghost{background:#22303c;color:#e6edf3}
+  .log{display:flex;flex-direction:column;gap:6px}
+  .log-item{background:#17212b;border-left:3px solid #3b82f6;border-radius:6px;padding:7px 9px;animation:fade .25s ease}
+  .log-item .n{font-weight:600;font-size:12.5px}
+  .log-item .d{color:#9fb0bf;font-size:12px;margin-top:2px;word-break:break-word}
+  .log-item .t{float:right;color:#5f7182;font-size:11px}
+  .log-item.lg-trigger{border-color:#f59e0b}
+  .log-item.lg-logic{border-color:#8b5cf6}
+  .log-item.lg-ai{border-color:#ec4899}
+  .log-item.lg-send{border-color:#22c55e}
+  .log-item.lg-human{border-color:#ef4444}
+  .note{background:#fff8c5;color:#3d3500;border-radius:8px;padding:10px 12px;font-size:13px;white-space:pre-wrap;line-height:1.45;margin-top:6px;animation:fade .25s ease}
+  .note b{display:block;margin-bottom:4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#7a6a00}
+  .empty{color:#5f7182;font-style:italic;font-size:12.5px}
+
+  /* ---------- Celular ---------- */
+  .phone{width:400px;height:820px;max-height:calc(100vh - 48px);background:var(--wa-bg);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.45);border:8px solid #0b0f13}
+  .chat-header{background:var(--wa-green);color:#fff;display:flex;align-items:center;gap:10px;padding:10px 12px;flex-shrink:0}
+  .chat-header .back{font-size:22px;opacity:.9}
+  .avatar{width:38px;height:38px;border-radius:50%;background:#fff;color:var(--wa-green);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;flex-shrink:0}
+  .chat-header .who{flex:1;min-width:0}
+  .chat-header .name{font-weight:600;font-size:16px;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chat-header .status{font-size:12.5px;opacity:.85;min-height:16px}
+  .chat-header .icons{display:flex;gap:16px;font-size:18px;opacity:.9}
+
+  .chat{flex:1;overflow-y:auto;padding:12px 10px 8px;
+    background-color:var(--wa-bg);
+    background-image:radial-gradient(rgba(0,0,0,.035) 1px,transparent 1px),radial-gradient(rgba(0,0,0,.03) 1px,transparent 1px);
+    background-size:22px 22px,22px 22px;background-position:0 0,11px 11px}
+  .pill{align-self:center;margin:8px auto;background:#fff;color:#54656f;font-size:12px;padding:5px 12px;border-radius:8px;box-shadow:0 1px .5px rgba(0,0,0,.13);text-align:center;max-width:88%;width:fit-content;animation:fade .25s ease}
+  .pill.warn{background:#ffeecd;color:#7a4b00}
+  .pill.ok{background:#dff6ee;color:#065f46}
+  .pill.enc{background:#ffeecd;color:#54656f;font-size:11.5px}
+
+  .row{display:flex;margin:3px 0;animation:pop .22s ease}
+  .row.in{justify-content:flex-start}
+  .row.out{justify-content:flex-end}
+  .bubble{max-width:82%;padding:6px 8px 8px 9px;border-radius:8px;font-size:14.5px;line-height:1.38;position:relative;box-shadow:0 1px .5px rgba(0,0,0,.13);word-wrap:break-word}
+  .in .bubble{background:var(--wa-in);border-top-left-radius:0}
+  .out .bubble{background:var(--wa-out);border-top-right-radius:0}
+  .meta{float:right;margin:6px 0 -4px 10px;font-size:11px;color:var(--wa-muted);display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+  .ticks{width:16px;height:11px}
+  .ticks path{fill:#8696a0}
+  .ticks.read path{fill:var(--wa-blue)}
+
+  .quote{background:rgba(0,0,0,.05);border-left:4px solid var(--wa-teal);border-radius:6px;padding:5px 8px;margin-bottom:5px;font-size:13px}
+  .quote b{color:var(--wa-teal);display:block;font-size:12.5px}
+  .quote span{color:var(--wa-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  /* Áudio */
+  .audio{width:290px;max-width:100%}
+  .audio-main{display:flex;align-items:center;gap:8px}
+  .play{width:34px;height:34px;border:0;background:none;cursor:pointer;color:#54656f;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+  .play svg{width:26px;height:26px}
+  .wave-wrap{flex:1;min-width:0}
+  .wave{display:flex;align-items:center;gap:2px;height:28px;cursor:pointer}
+  .wave i{flex:1;background:#b4bcc1;border-radius:2px;min-height:3px;transition:background .1s}
+  .wave i.on{background:var(--wa-teal)}
+  .out .wave i{background:#9fc3a5}
+  .out .wave i.on{background:#3b8f5a}
+  .audio-info{display:flex;justify-content:space-between;font-size:11px;color:var(--wa-muted);margin-top:1px}
+  .audio-av{width:44px;height:44px;border-radius:50%;position:relative;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;font-size:15px}
+  .in .audio-av{background:linear-gradient(135deg,#0ea5a3,#00796b)}
+  .out .audio-av{background:linear-gradient(135deg,#a78bfa,#6d28d9)}
+  .audio-av .mic{position:absolute;bottom:-2px;right:-3px;width:18px;height:18px}
+  .audio-av .mic path{fill:#00a884}
+  .audio.played .audio-av .mic path{fill:#53bdeb}
+  .transcript{margin-top:6px;border-top:1px solid rgba(0,0,0,.07);padding-top:6px;font-size:13.5px}
+  .transcript .tlabel{font-size:11.5px;color:var(--wa-muted);display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none}
+  .transcript .ttext{margin-top:4px;color:#3b4a54}
+  .transcript.closed .ttext{display:none}
+
+  /* Template com botões (API oficial) */
+  .tpl{padding:0;overflow:hidden;min-width:250px}
+  .tpl .tpl-content{padding:7px 9px 8px}
+  .tpl-footer{font-size:12.5px;color:var(--wa-muted);margin-top:4px}
+  .tpl-btns{border-top:1px solid #e9edef}
+  .tpl-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;background:#fff;border:0;border-bottom:1px solid #e9edef;color:var(--wa-btn);font-size:14.5px;padding:10px 8px;cursor:pointer;font-family:inherit}
+  .tpl-btn:last-child{border-bottom:0}
+  .tpl-btn:hover{background:#f5f6f6}
+  .tpl-btn svg{width:16px;height:16px;flex-shrink:0}
+  .tpl-btn svg path{fill:var(--wa-btn)}
+  .busy .tpl-btn,.busy .sheet-item{pointer-events:none;opacity:.55}
+
+  /* Composer */
+  .composer{display:flex;align-items:flex-end;gap:6px;padding:6px 8px 10px;background:transparent;flex-shrink:0;position:relative}
+  .input-box{flex:1;background:#fff;border-radius:24px;display:flex;align-items:center;padding:4px 6px 4px 14px;min-height:46px;box-shadow:0 1px .5px rgba(0,0,0,.13)}
+  .input-box .emoji{font-size:20px;opacity:.6;margin-right:8px}
+  .input-box input{flex:1;border:0;outline:0;font-size:15.5px;background:transparent;font-family:inherit;min-width:0}
+  .send{width:46px;height:46px;border-radius:50%;background:var(--wa-teal);border:0;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+  .send svg{width:22px;height:22px}
+  .send svg path{fill:#fff}
+  .busy .send,.busy .input-box{opacity:.6}
+
+  .presets{position:absolute;bottom:62px;right:10px;left:10px;background:#fff;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);padding:6px;display:none;z-index:5}
+  .presets.open{display:block;animation:pop .18s ease}
+  .presets .ph{font-size:12px;color:var(--wa-muted);padding:6px 8px}
+  .presets button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:9px 8px;border-radius:8px;font-size:14px;cursor:pointer;font-family:inherit;color:var(--wa-text)}
+  .presets button:hover{background:#f0f2f5}
+
+  /* Bottom sheet "Ver todas as opções" */
+  .sheet-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.4);display:none;z-index:10;align-items:flex-end}
+  .sheet-backdrop.open{display:flex}
+  .sheet{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:8px 0 14px;animation:up .22s ease}
+  .sheet-handle{width:36px;height:4px;background:#d1d7db;border-radius:4px;margin:4px auto 10px}
+  .sheet-title{font-weight:600;text-align:center;padding:0 16px 10px;border-bottom:1px solid #e9edef;font-size:15px}
+  .sheet-item{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid #f0f2f5;padding:14px 18px;font-size:15px;cursor:pointer;text-align:left;font-family:inherit;color:var(--wa-text)}
+  .sheet-item:hover{background:#f5f6f6}
+  .sheet-item svg{width:18px;height:18px}
+  .sheet-item svg path{fill:var(--wa-btn)}
+
+  @keyframes pop{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+
+  @media (max-width:860px){
+    .app{flex-direction:column;align-items:center;padding:0;gap:0}
+    .phone{width:100%;height:100svh;max-height:none;border-radius:0;border:0}
+    .panel{width:100%;border-radius:0;max-height:none}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ===== Celular ===== -->
+  <div class="phone" id="phone">
+    <header class="chat-header">
+      <span class="back">←</span>
+      <div class="avatar" id="hdrAvatar">O</div>
+      <div class="who">
+        <div class="name"><span id="hdrName">Clínica</span></div>
+        <div class="status" id="status">online</div>
+      </div>
+      <div class="icons"><span>📹</span><span>📞</span><span>⋮</span></div>
+    </header>
+
+    <main class="chat" id="chat"></main>
+
+    <div class="presets" id="presets">
+      <div class="ph">🎙️ Simular áudio do paciente (será transcrito pela IA)</div>
+    </div>
+
+    <footer class="composer">
+      <div class="input-box">
+        <span class="emoji">🙂</span>
+        <input id="input" type="text" placeholder="Mensagem" autocomplete="off">
+      </div>
+      <button class="send" id="sendBtn" title="Enviar"></button>
+    </footer>
+
+    <div class="sheet-backdrop" id="sheetBackdrop">
+      <div class="sheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">Escolha uma opção</div>
+        <div id="sheetList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Painel lateral ===== -->
+  <aside class="panel">
+    <h1>🦷 Simulador · Atendimento Odontológico</h1>
+    <p class="sub">Fluxo n8n + WhatsApp (API oficial da Meta) com o áudio do dentista na abertura e um template com botões de resposta rápida.</p>
+
+    <h2>Configuração</h2>
+    <div class="field"><label>Nome do doutor</label><input id="cfgDoutor"></div>
+    <div class="field"><label>Clínica</label><input id="cfgClinica"></div>
+    <div class="field"><label>Recepcionista</label><input id="cfgRecep"></div>
+
+    <h2>Tipo de contato (nó "Identifica contato")</h2>
+    <div class="radios">
+      <label><input type="radio" name="tipo" value="novo" checked> Paciente novo</label>
+      <label><input type="radio" name="tipo" value="existente"> Paciente já cadastrado</label>
+      <label><input type="radio" name="tipo" value="fora"> Fora do horário</label>
+    </div>
+
+    <h2>Áudio</h2>
+    <label class="toggle"><input type="checkbox" id="cfgVoz" checked> Ler os áudios com voz sintética (simulação)</label>
+
+    <div class="actions">
+      <button class="btn-primary" id="btnReset">↻ Reiniciar conversa</button>
+      <button class="btn-ghost" id="btnLembrete">⏱ Simular 2h sem resposta</button>
+    </div>
+
+    <h2>Nota interna (AtendiTop)</h2>
+    <div id="notes"><div class="empty">Aparece quando a conversa for transferida.</div></div>
+
+    <h2>Execução do fluxo (n8n)</h2>
+    <div class="log" id="log"></div>
+  </aside>
+</div>
+
+<script>
+/* =========================================================
+   CONFIGURAÇÃO — também pode ser passada pela URL:
+   ?doutor=Dr.%20Rafael&clinica=Clínica%20OdontoVida&recepcionista=Juliana
+   ========================================================= */
+const params = new URLSearchParams(location.search);
+const CONFIG = {
+  doutor:        params.get('doutor')        || 'Dr. Guilherme',
+  clinica:       params.get('clinica')       || 'Clínica Odontosan',
+  recepcionista: params.get('recepcionista') || 'Juliana',
+  pacienteCadastrado: 'Maria'
+};
+
+/* ===================== ÁUDIOS DO DOUTOR ===================== */
+const AUDIOS = {
+  abertura_novo: { file:'abertura_novo.ogg', text:
+    'Oi, tudo bem? Aqui é o {doutor}, da {clinica}. Que bom que você entrou em contato com a gente! Quero que você se sinta à vontade aqui, tá? Pode me contar o que está precisando: se é uma consulta, uma dor, uma dúvida… Logo abaixo deixei algumas opções pra facilitar: você pode agendar uma consulta, me avisar se estiver com dor, escolher a opção de quem já é nosso paciente, tirar dúvidas sobre valores e convênios, ou falar direto com a nossa recepção. Mas se preferir, pode me mandar um áudio também, que a gente escuta e te responde. Fica tranquilo, você está em boas mãos.' },
+  abertura_retorno: { file:'abertura_retorno.ogg', text:
+    'Oi! Que alegria falar com você de novo. Aqui é o {doutor}. Me conta, como posso te ajudar hoje? É só escolher uma opção aqui embaixo ou me mandar um áudio.' },
+  fora_horario: { file:'fora_horario.ogg', text:
+    'Oi, aqui é o {doutor}. Nesse momento a clínica está fechada, mas sua mensagem já ficou registrada aqui, tá? Assim que a equipe voltar, a gente te responde. Se for uma dor forte, escolha a opção de urgência aqui embaixo que a gente te orienta.' },
+  agendar: { file:'agendamento.ogg', text:
+    'Que ótimo! A primeira consulta é uma avaliação com calma: eu vou olhar tudo direitinho e te explicar cada detalhe, sem pressa. Me diz só qual período é melhor pra você que a nossa equipe já encontra um horário.' },
+  urgencia: { file:'urgencia.ogg', text:
+    'Poxa, sinto muito que você esteja com dor. Fica calmo que a gente vai te ajudar. Já avisei a equipe pra te dar prioridade. Em instantes alguém fala com você pra encaixar o atendimento o quanto antes.' },
+  valores: { file:'valores.ogg', text:
+    'Entendo, é uma dúvida muito importante. Como cada sorriso é diferente, eu só consigo passar um valor certinho depois de avaliar. Por isso a gente começa com uma avaliação, onde eu te explico todas as opções e você decide com tranquilidade. Quer que eu já veja um horário pra você?' },
+  transferencia: { file:'transferencia.ogg', text:
+    'Perfeito! Vou passar você agora pra {recepcionista}, que cuida da minha agenda. Ela já vai te atender, tá bom?' }
+};
+
+/* ===================== TEMPLATES / TEXTOS ===================== */
+const TEMPLATE_MENU = {
+  name:'menu_inicial',
+  body:'Escolha uma opção abaixo 👇\n_(ou, se preferir, é só mandar um áudio!)_',
+  footer:'{clinica} · atendimento humanizado',
+  buttons:[
+    {id:'agendar',  label:'📅 Agendar consulta'},
+    {id:'urgencia', label:'🦷 Estou com dor'},
+    {id:'paciente', label:'🙋 Já sou paciente'},
+    {id:'valores',  label:'💬 Valores e convênios'},
+    {id:'recepcao', label:'👩‍💼 Falar com a recepção'}
+  ]
+};
+const TEMPLATE_VALORES = {
+  name:'valores_agendar',
+  body:'Quer que a gente já veja um horário de avaliação pra você?',
+  footer:'{clinica}',
+  buttons:[
+    {id:'sim_agendar', label:'📅 Sim, quero agendar'},
+    {id:'agora_nao',   label:'Agora não'}
+  ]
+};
+const TXT = {
+  coleta:   'Pra agilizar, me conta:\n• Seu nome completo\n• Qual período é melhor: *manhã* ou *tarde*?',
+  urgencia: '🚨 Já avisamos a equipe. Em instantes alguém fala com você.\nSe o sangramento for intenso ou houver inchaço no rosto com febre, procure um pronto atendimento.',
+  fallback: 'Desculpa, não consegui entender direitinho 😊\nPode escolher um número de 1 a 5, ou mandar um áudio contando o que precisa.',
+  lembrete: 'Oi! Vi que você não conseguiu responder ainda, sem problema 😊\nQuando puder, é só me mandar uma mensagem ou áudio por aqui.',
+  agoraNao: 'Sem problemas! Quando quiser, é só chamar por aqui 😊'
+};
+const PRIMEIRA_MSG = {
+  novo:      'Oi, boa tarde! Vi o perfil de vocês no Instagram e queria uma informação 😊',
+  existente: 'Oi, doutor! Tudo bem?',
+  fora:      'Oi, vocês estão atendendo?'
+};
+const AUDIOS_PACIENTE = [
+  'Oi doutor, tô com uma dor de dente muito forte desde ontem',
+  'Queria marcar uma consulta pra minha mãe, ela tem 78 anos',
+  'Quanto custa um clareamento? Vocês aceitam convênio?',
+  'Já sou paciente, preciso remarcar minha consulta',
+  'Queria falar com a moça da recepção, por favor'
+];
+
+/* ===================== UTILITÁRIOS ===================== */
+const $ = s => document.querySelector(s);
+const chat = $('#chat');
+const T = s => s.replaceAll('{doutor}',CONFIG.doutor).replaceAll('{clinica}',CONFIG.clinica).replaceAll('{recepcionista}',CONFIG.recepcionista);
+const esc = s => s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = s => esc(s).replace(/\*(.+?)\*/g,'<b>$1</b>').replace(/_(.+?)_/g,'<i>$1</i>').replace(/\n/g,'<br>');
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const hora = () => new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const initials = s => s.replace(/^(cl[ií]nica|consult[oó]rio|odonto)\s+/i,'').split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const mmss = sec => `${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`;
+const scrollDown = () => requestAnimationFrame(()=>chat.scrollTop = chat.scrollHeight);
+
+const ICON = {
+  play:'<svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.14v13.72a1 1 0 0 0 1.52.85l10.74-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/></svg>',
+  stop:'<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>',
+  mic:'<svg class="mic" viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6.1-3.6a.9.9 0 0 0-1.8 0 4.3 4.3 0 0 1-8.6 0 .9.9 0 1 0-1.8 0 6.1 6.1 0 0 0 5.2 6v2.3a.9.9 0 1 0 1.8 0v-2.3a6.1 6.1 0 0 0 5.2-6z"/></svg>',
+  micBtn:'<svg viewBox="0 0 24 24"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6.1-3.6a.9.9 0 0 0-1.8 0 4.3 4.3 0 0 1-8.6 0 .9.9 0 1 0-1.8 0 6.1 6.1 0 0 0 5.2 6v2.3a.9.9 0 1 0 1.8 0v-2.3a6.1 6.1 0 0 0 5.2-6z"/></svg>',
+  send:'<svg viewBox="0 0 24 24"><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>',
+  reply:'<svg viewBox="0 0 24 24"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>',
+  list:'<svg viewBox="0 0 24 24"><path d="M3 6h2v2H3zm4 0h14v2H7zM3 11h2v2H3zm4 0h14v2H7zm-4 5h2v2H3zm4 0h14v2H7z"/></svg>',
+  ticks:'<svg class="ticks" viewBox="0 0 16 11"><path d="M11.07.65 10.4.11a.4.4 0 0 0-.56.07L4.86 6.6 2.33 4.24a.4.4 0 0 0-.56.02l-.58.62a.4.4 0 0 0 .02.57l3.33 3.12c.16.15.42.14.57-.03l5.99-7.33a.4.4 0 0 0-.03-.56zm4 0-.67-.54a.4.4 0 0 0-.56.07L8.86 6.6l-.6-.56-.82 1 1.5 1.4c.16.15.42.14.57-.03l5.99-7.33a.4.4 0 0 0-.03-.56z"/></svg>'
+};
+
+/* ===================== ESTADO ===================== */
+const ABORT = Symbol('abort');
+let runId = 0, stage = 'idle', contactType = 'novo', busy = false;
+let session = {};
+const wait = ms => { const r = runId; return new Promise((res,rej)=>setTimeout(()=> r===runId ? res() : rej(ABORT), ms)); };
+const guard = fn => (...a) => Promise.resolve(fn(...a)).catch(e => { if (e !== ABORT) console.error(e); });
+
+function setBusy(b){ busy=b; document.body.classList.toggle('busy',b); $('#input').disabled=b; }
+function setStatus(s){ $('#status').textContent = s; }
+
+/* ===================== LOG / NOTAS ===================== */
+function log(node, detail='', type='logic'){
+  const el = document.createElement('div');
+  el.className = 'log-item lg-'+type;
+  el.innerHTML = `<span class="t">${new Date().toLocaleTimeString('pt-BR')}</span><div class="n">${esc(node)}</div>${detail?`<div class="d">${esc(detail)}</div>`:''}`;
+  $('#log').prepend(el);
+}
+function addNote(text){
+  const box = $('#notes');
+  if (box.querySelector('.empty')) box.innerHTML='';
+  const n = document.createElement('div');
+  n.className='note';
+  n.innerHTML = '<b>Nota interna · não vai para o paciente</b>'+esc(text);
+  box.prepend(n);
+}
+
+/* ===================== RENDER ===================== */
+function addRow(dir, inner, cls=''){
+  const row = document.createElement('div');
+  row.className = 'row '+dir;
+  row.innerHTML = `<div class="bubble ${cls}">${inner}</div>`;
+  chat.appendChild(row); scrollDown();
+  if (dir==='out') setTimeout(()=>row.querySelector('.ticks')?.classList.add('read'), 900);
+  return row;
+}
+const metaHTML = dir => `<span class="meta">${hora()}${dir==='out'?ICON.ticks:''}</span>`;
+
+function addPill(text, cls=''){
+  const p = document.createElement('div');
+  p.className = 'pill '+cls; p.textContent = text;
+  chat.appendChild(p); scrollDown();
+}
+function addText(text, dir, quote){
+  const q = quote ? `<div class="quote"><b>${esc(quote.author)}</b><span>${esc(quote.text)}</span></div>` : '';
+  return addRow(dir, `${q}${fmt(text)}${metaHTML(dir)}`);
+}
+
+/* --- Áudio estilo nota de voz --- */
+function seeded(str){ let h=0; for(const c of str) h=(h*31+c.charCodeAt(0))|0; return ()=>{ h=(h*1103515245+12345)&0x7fffffff; return h/0x7fffffff; }; }
+function addAudio(text, dir, {label='Transcrição', open=true}={}){
+  const words = text.split(/\s+/).length;
+  const dur = Math.max(3, words/2.6);
+  const rnd = seeded(text);
+  const bars = Array.from({length:36},(_,i)=>{ const h = 18+rnd()*70 * (0.55+0.45*Math.sin(i/3)**2); return `<i style="height:${Math.min(100,h)}%"></i>`; }).join('');
+  const av = dir==='in' ? initials(CONFIG.doutor.replace(/^dr\.?\s*/i,'')) || 'DR' : 'EU';
+  const html = `
+    <div class="audio" data-dur="${dur}">
+      <div class="audio-main">
+        ${dir==='out' ? `<div class="audio-av">${av}${ICON.mic}</div>` : ''}
+        <button class="play" title="Ouvir">${ICON.play}</button>
+        <div class="wave-wrap">
+          <div class="wave">${bars}</div>
+          <div class="audio-info"><span class="cur">${mmss(dur)}</span><span>${hora()}${dir==='out'?' ✓✓':''}</span></div>
+        </div>
+        ${dir==='in' ? `<div class="audio-av">${av}${ICON.mic}</div>` : ''}
+      </div>
+      <div class="transcript ${open?'':'closed'}">
+        <div class="tlabel"><span>📝 ${label}</span><span class="tog">${open?'ocultar':'ver'}</span></div>
+        <div class="ttext">${esc(text)}</div>
+      </div>
+    </div>`;
+  const row = addRow(dir, html, 'audio-bubble');
+  const audioEl = row.querySelector('.audio');
+  audioEl._text = text;
+  row.querySelector('.play').onclick = () => togglePlay(audioEl);
+  row.querySelector('.wave').onclick = () => togglePlay(audioEl);
+  row.querySelector('.tlabel').onclick = () => {
+    const t = row.querySelector('.transcript'); t.classList.toggle('closed');
+    row.querySelector('.tog').textContent = t.classList.contains('closed') ? 'ver' : 'ocultar';
+  };
+  return audioEl;
+}
+
+/* --- Player (voz sintética opcional + progresso) --- */
+let playing = null;
+function pickVoice(){
+  const vs = speechSynthesis.getVoices().filter(v=>/pt[-_]BR/i.test(v.lang));
+  return vs.find(v=>/antonio|daniel|male|masculin/i.test(v.name)) || vs.find(v=>/google/i.test(v.name)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+
+function stopAudio(){
+  if (!playing) return;
+  const a = playing; playing = null;
+  cancelAnimationFrame(a._raf); clearTimeout(a._end);
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  a.querySelector('.play').innerHTML = ICON.play;
+  a.querySelectorAll('.wave i').forEach(b=>b.classList.remove('on'));
+  a.querySelector('.cur').textContent = mmss(+a.dataset.dur);
+}
+function togglePlay(a){
+  if (playing === a) { stopAudio(); return; }
+  stopAudio();
+  playing = a;
+  const dur = +a.dataset.dur * 1000;
+  const bars = [...a.querySelectorAll('.wave i')];
+  a.querySelector('.play').innerHTML = ICON.stop;
+  const start = performance.now();
+  let speechDone = false, useVoice = $('#cfgVoz').checked && 'speechSynthesis' in window;
+
+  const finish = () => {
+    if (playing !== a) return;
+    bars.forEach(b=>b.classList.add('on'));
+    a.classList.add('played');
+    setTimeout(()=>{ if (playing===a) stopAudio(); }, 350);
+  };
+  const tick = () => {
+    if (playing !== a) return;
+    let p = (performance.now()-start)/dur;
+    if (useVoice && !speechDone) p = Math.min(p, .97);
+    p = Math.min(p,1);
+    const n = Math.round(p*bars.length);
+    bars.forEach((b,i)=>b.classList.toggle('on', i<n));
+    a.querySelector('.cur').textContent = mmss((performance.now()-start)/1000);
+    if (p>=1) return finish();
+    a._raf = requestAnimationFrame(tick);
+  };
+  a._raf = requestAnimationFrame(tick);
+
+  if (useVoice){
+    const u = new SpeechSynthesisUtterance(a._text);
+    u.lang = 'pt-BR'; u.rate = 1.02;
+    const v = pickVoice(); if (v) u.voice = v;
+    u.onend = () => { speechDone = true; finish(); };
+    u.onerror = () => { speechDone = true; };
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    a._end = setTimeout(()=>{ speechDone = true; }, dur*2.5);
+  }
+}
+
+/* --- Template com botões quick reply (API oficial) --- */
+function addTemplate(tpl){
+  const body = T(tpl.body), footer = T(tpl.footer||'');
+  const many = tpl.buttons.length > 3;
+  const visible = many ? tpl.buttons.slice(0,2) : tpl.buttons;
+  let btns = visible.map(b=>`<button class="tpl-btn" data-id="${b.id}">${ICON.reply}<span>${esc(b.label)}</span></button>`).join('');
+  if (many) btns += `<button class="tpl-btn" data-all="1">${ICON.list}<span>Ver todas as opções</span></button>`;
+  const row = addRow('in', `
+    <div class="tpl-content">${fmt(body)}${footer?`<div class="tpl-footer">${esc(footer)}</div>`:''}${metaHTML('in')}</div>
+    <div class="tpl-btns">${btns}</div>`, 'tpl');
+  row.querySelectorAll('.tpl-btn').forEach(el=>{
+    el.onclick = () => {
+      if (busy) return;
+      if (el.dataset.all) return openSheet(tpl);
+      const b = tpl.buttons.find(x=>x.id===el.dataset.id);
+      guard(onButton)(b, tpl);
+    };
+  });
+}
+function openSheet(tpl){
+  const list = $('#sheetList'); list.innerHTML='';
+  tpl.buttons.forEach(b=>{
+    const it = document.createElement('button');
+    it.className='sheet-item';
+    it.innerHTML = `${ICON.reply}<span>${esc(b.label)}</span>`;
+    it.onclick = () => { closeSheet(); guard(onButton)(b, tpl); };
+    list.appendChild(it);
+  });
+  $('#sheetBackdrop').classList.add('open');
+  log('WhatsApp', 'Paciente abriu "Ver todas as opções"', 'trigger');
+}
+function closeSheet(){ $('#sheetBackdrop').classList.remove('open'); }
+$('#sheetBackdrop').onclick = e => { if (e.target.id==='sheetBackdrop') closeSheet(); };
+
+/* ===================== AÇÕES DO BOT ===================== */
+async function botAudio(key){
+  setStatus('gravando áudio...');
+  log('Wait · Presença', 'Indicador "gravando áudio..." · 2,5s', 'logic');
+  await wait(2500);
+  addAudio(T(AUDIOS[key].text), 'in');
+  log('WhatsApp · Enviar áudio', `${AUDIOS[key].file} (ogg/opus, nota de voz)`, 'send');
+  setStatus('online');
+  await wait(800);
+}
+async function botText(text){
+  setStatus('digitando...');
+  await wait(1300);
+  addText(T(text), 'in');
+  log('WhatsApp · Enviar texto', T(text).split('\n')[0].slice(0,60), 'send');
+  setStatus('online');
+  await wait(400);
+}
+async function botTemplate(tpl){
+  setStatus('digitando...');
+  await wait(1000);
+  addTemplate(tpl);
+  log('WhatsApp · Template (API oficial)', `${tpl.name} · ${tpl.buttons.length} botões quick reply`, 'send');
+  setStatus('online');
+}
+
+function buildNote(){
+  const tipo = {novo:'Paciente novo', existente:`Paciente cadastrado (${CONFIG.pacienteCadastrado})`, fora:'Fora do horário'}[contactType];
+  const intent = {agendar:'Agendamento', urgencia:'🚨 URGÊNCIA', paciente:'Já é paciente (confirmar/remarcar)', valores:'Valores e convênios', recepcao:'Falar com a recepção'}[session.intent] || '—';
+  let s = `🦷 ${contactType==='novo'?'Novo lead':'Contato'} | Intenção: ${intent}`;
+  if (session.periodo) s += ` | Período: ${session.periodo}`;
+  s += `\n${session.nome ? 'Nome: '+session.nome+' | ' : ''}${tipo}`;
+  if (session.transcricoes.length) s += `\nTranscrição: "${session.transcricoes.join('" / "')}"`;
+  return s;
+}
+async function transfer(urgent=false){
+  stage = 'done';
+  if (contactType==='fora' && !urgent) addPill('📥 Ticket na fila · a recepção responde no próximo expediente', 'warn');
+  else if (urgent) addPill('🚨 Ticket marcado como URGENTE · fila prioritária', 'warn');
+  else addPill(`🔁 Conversa transferida para ${CONFIG.recepcionista} · Recepção`, 'ok');
+  log('AtendiTop · Transferir ticket', urgent ? 'Fila prioritária (urgência)' : `Fila Recepção → ${CONFIG.recepcionista}`, 'human');
+  log('AtendiTop · Nota interna', 'Resumo + transcrições anexados ao ticket', 'human');
+  addNote(buildNote());
+}
+
+/* ===================== ROTEAMENTO (Switch) ===================== */
+function classify(text){
+  const t = norm(text).trim();
+  const num = t.match(/^([1-5])\b/);
+  if (num) return ['agendar','urgencia','paciente','valores','recepcao'][+num[1]-1];
+  if (/\bdor\b|doendo|doi|urgen|sangr|inchad|quebr|emergen|lateja/.test(t)) return 'urgencia';
+  if (/ja sou|sou paciente|remarc|confirm|retorno|desmarc/.test(t)) return 'paciente';
+  if (/valor|preco|quanto|convenio|plano|custa|orcamento/.test(t)) return 'valores';
+  if (/recep|atendente|pessoa|humano|falar com|moca/.test(t)) return 'recepcao';
+  if (/agend|marcar|consulta|avalia|horario|aparelho|clarea|limpeza|implante/.test(t)) return 'agendar';
+  return null;
+}
+
+async function handleIntent(intent){
+  session.intent = intent;
+  log('Switch · Intenção', '→ '+intent, 'logic');
+  if (intent==='agendar'){
+    await botAudio('agendar');
+    await botText(TXT.coleta);
+    stage = 'agendar_coleta';
+  } else if (intent==='urgencia'){
+    await botAudio('urgencia');
+    await botText(TXT.urgencia);
+    await transfer(true);
+  } else if (intent==='paciente' || intent==='recepcao'){
+    await botAudio('transferencia');
+    await transfer(false);
+  } else if (intent==='valores'){
+    await botAudio('valores');
+    await botTemplate(TEMPLATE_VALORES);
+    stage = 'valores';
+  }
+}
+
+async function onPatientInput(text, viaAudio){
+  if (stage==='done'){
+    log('Filtro', 'Ticket com atendente humano → bot não responde', 'logic');
+    if (!session.pausedShown){ addPill('🤖 Bot pausado · atendimento humano em andamento'); session.pausedShown = true; }
+    return;
+  }
+  setBusy(true);
+  try{
+    if (stage==='agendar_coleta'){
+      const t = norm(text);
+      session.periodo = /manh/.test(t) ? 'Manhã' : /tard/.test(t) ? 'Tarde' : /noit/.test(t) ? 'Noite' : null;
+      session.nome = text.replace(/[,.-]?\s*(de |pela |a )?(manh[ãa]|tarde|noite).*/i,'').trim() || text;
+      log('Set · Dados do agendamento', `nome: ${session.nome} · período: ${session.periodo||'não informado'}`, 'logic');
+      await botAudio('transferencia');
+      await transfer(false);
+      return;
+    }
+    if (stage==='valores'){
+      const t = norm(text);
+      if (/^(sim|quero|pode|claro|bora|ok)/.test(t)){ await handleIntent('agendar'); return; }
+      if (/agora nao|^nao|depois|mais tarde/.test(t)){ await botText(TXT.agoraNao); stage='menu'; return; }
+    }
+    const intent = classify(text);
+    log(viaAudio ? 'IA · Classificar intenção' : 'Normalizador · Texto', intent ? '→ '+intent : '→ não identificado', viaAudio ? 'ai' : 'logic');
+    if (intent) await handleIntent(intent);
+    else await botText(TXT.fallback);
+  } finally { setBusy(false); }
+}
+
+async function onButton(b, tpl){
+  addText(b.label, 'out', {author:CONFIG.clinica, text:T(tpl.body).replace(/[_*]/g,'')});
+  log('Webhook · Resposta de botão', `id: ${b.id}`, 'trigger');
+  setBusy(true);
+  try{
+    if (b.id==='sim_agendar') await handleIntent('agendar');
+    else if (b.id==='agora_nao'){ await botText(TXT.agoraNao); stage='menu'; }
+    else await handleIntent(b.id);
+  } finally { setBusy(false); }
+}
+
+/* ===================== ENTRADA DO PACIENTE ===================== */
+const input = $('#input'), sendBtn = $('#sendBtn'), presets = $('#presets');
+function refreshSend(){ sendBtn.innerHTML = input.value.trim() ? ICON.send : ICON.micBtn; }
+input.addEventListener('input', refreshSend);
+input.addEventListener('keydown', e => { if (e.key==='Enter') sendText(); });
+sendBtn.onclick = () => {
+  if (busy) return;
+  if (input.value.trim()) sendText();
+  else presets.classList.toggle('open');
+};
+function sendText(){
+  const v = input.value.trim(); if (!v || busy) return;
+  input.value=''; refreshSend(); presets.classList.remove('open');
+  addText(v,'out');
+  log('Webhook · Texto recebido', v, 'trigger');
+  guard(onPatientInput)(v,false);
+}
+AUDIOS_PACIENTE.forEach(txt=>{
+  const b = document.createElement('button');
+  b.innerHTML = `🎙️ <span>${esc(txt)}</span>`;
+  b.onclick = () => {
+    presets.classList.remove('open');
+    if (busy) return;
+    addAudio(txt,'out',{label:'Transcrição automática (Whisper)'});
+    session.transcricoes.push(txt);
+    log('Webhook · Áudio recebido', 'audio/ogg (nota de voz do paciente)', 'trigger');
+    log('OpenAI Whisper · Transcrever', `"${txt}"`, 'ai');
+    guard(onPatientInput)(txt,true);
+  };
+  presets.appendChild(b);
+});
+document.addEventListener('click', e => { if (!presets.contains(e.target) && e.target.closest('#sendBtn')===null) presets.classList.remove('open'); });
+
+/* ===================== INÍCIO / RESET ===================== */
+async function start(){
+  runId++; stopAudio(); closeSheet(); setBusy(false);
+  chat.innerHTML=''; $('#log').innerHTML='';
+  $('#notes').innerHTML='<div class="empty">Aparece quando a conversa for transferida.</div>';
+  session = {transcricoes:[], lembrete:false, pausedShown:false};
+  stage='start';
+  contactType = document.querySelector('input[name=tipo]:checked').value;
+  $('#hdrName').textContent = CONFIG.clinica;
+  $('#hdrAvatar').textContent = initials(CONFIG.clinica) || 'OD';
+  setStatus('online');
+
+  addPill('HOJE');
+  addPill('🔒 As mensagens e as ligações são protegidas com a criptografia de ponta a ponta.', 'enc');
+  setBusy(true);
+  await wait(500);
+  addText(PRIMEIRA_MSG[contactType],'out');
+  log('Webhook · AtendiTop', 'Nova mensagem recebida', 'trigger');
+  await wait(300);
+  log('Filtro', 'Não é grupo · não é mensagem própria · sem atendente', 'logic');
+  const tipoLog = {novo:'Paciente novo', existente:`Paciente cadastrado: ${CONFIG.pacienteCadastrado}`, fora:'Fora do horário de atendimento'}[contactType];
+  log('Identifica contato', tipoLog, 'logic');
+
+  const key = {novo:'abertura_novo', existente:'abertura_retorno', fora:'fora_horario'}[contactType];
+  await botAudio(key);
+  await wait(300);
+  await botTemplate(TEMPLATE_MENU);
+  stage='menu';
+  setBusy(false);
+}
+const restart = guard(start);
+
+$('#btnReset').onclick = restart;
+document.querySelectorAll('input[name=tipo]').forEach(r=>r.onchange = restart);
+$('#btnLembrete').onclick = guard(async ()=>{
+  if (busy) return;
+  log('Wait · 2h sem resposta', '', 'logic');
+  if (['menu','agendar_coleta','valores'].includes(stage) && !session.lembrete){
+    session.lembrete = true;
+    setBusy(true);
+    try{ addPill('⏱ 2 horas depois…'); await botText(TXT.lembrete); } finally { setBusy(false); }
+  } else {
+    log('IF · Enviar lembrete?', session.lembrete ? 'Não: lembrete já enviado (1x apenas)' : 'Não: conversa já com atendente', 'logic');
+  }
+});
+
+/* Config */
+const bind = (id,key) => { const el=$(id); el.value=CONFIG[key]; el.addEventListener('change',()=>{ CONFIG[key]=el.value.trim()||CONFIG[key]; restart(); }); };
+bind('#cfgDoutor','doutor'); bind('#cfgClinica','clinica'); bind('#cfgRecep','recepcionista');
+
+refreshSend();
+restart();
+</script>
+</body>
+</html>
